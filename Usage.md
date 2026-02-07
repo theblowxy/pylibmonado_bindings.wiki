@@ -35,6 +35,8 @@ for client in monado.clients():
     print(f"  Primary: {client.is_primary()}")
     print(f"  Focused: {client.is_focused()}")
     print(f"  IO Active: {client.is_io_active()}")
+    print(f"  Visible: {client.is_visible()}")
+    print(f"  Session Active: {client.is_session_active()}")
 ```
 
 ### Setting Primary Client
@@ -77,8 +79,8 @@ Devices represent VR hardware like headsets and controllers.
 ```python
 for device in monado.devices():
     print(f"Device {device.index}: {device.name}")
-    print(f"  Is HMD: {device.is_head_mounted_display}")
-    print(f"  Is Controller: {device.is_controller}")
+    print(f"  Position tracking: {device.supports_position}")
+    print(f"  Orientation tracking: {device.supports_orientation}")
 ```
 
 ### Getting Devices by Role
@@ -107,10 +109,18 @@ Query various device properties:
 
 ```python
 # Check capabilities
-if device.supports_battery:
-    battery = device.battery_status()
-    print(f"Battery: {battery.charge:.0%}")
+if device.supports_position:
+    print("Device supports position tracking")
 
+if device.supports_orientation:
+    print("Device supports orientation tracking")
+
+# Battery (always available via direct API)
+batt = device.battery_status()
+if batt.present:
+    print(f"Battery: {batt.charge:.0%}")
+
+# Brightness
 if device.supports_brightness:
     brightness = device.brightness()
     print(f"Brightness: {brightness:.0%}")
@@ -118,9 +128,7 @@ if device.supports_brightness:
 
 # Get device info
 print(f"Serial: {device.serial()}")
-print(f"Model: {device.model()}")
-print(f"Manufacturer: {device.manufacturer()}")
-print(f"Refresh Rate: {device.display_refresh_rate} Hz")
+print(f"Tracking Origin: {device.tracking_origin}")
 ```
 
 ### Raw Property Access
@@ -131,19 +139,16 @@ For advanced use, access properties directly:
 from libmonado_bindings import MndProperty
 
 # Boolean properties
-is_hmd = device.get_info_bool(MndProperty.PropertyHeadMountedDisplayBool)
-supports_hand_tracking = device.get_info_bool(MndProperty.PropertyHandTrackingBool)
+supports_position = device.get_info_bool(MndProperty.PropertySupportsPositionBool)
+supports_orientation = device.get_info_bool(MndProperty.PropertySupportsOrientationBool)
+supports_brightness = device.get_info_bool(MndProperty.PropertySupportsBrightnessBool)
 
-# Numeric properties
-vendor_id = device.get_info_u32(MndProperty.PropertyVendorIdU32)
-product_id = device.get_info_u32(MndProperty.PropertyProductIdU32)
-
-# Float properties
-fov_left = device.get_info_float(MndProperty.PropertyFieldOfViewLeftFloat)
-fov_right = device.get_info_float(MndProperty.PropertyFieldOfViewRightFloat)
+# u32 properties
+tracking_origin = device.get_info_u32(MndProperty.PropertyTrackingOriginU32)
 
 # String properties
 serial = device.get_info_string(MndProperty.PropertySerialString)
+name = device.get_info_string(MndProperty.PropertyNameString)
 ```
 
 ## Space Management
@@ -178,14 +183,18 @@ with Monado.auto_connect() as monado:
 from libmonado_bindings import ClientState
 
 state = client.state()
-if state & ClientState.ClientPrimary:
+if state & ClientState.ClientPrimaryApp:
     print("Client is primary")
-if state & ClientState.ClientFocused:
+if state & ClientState.ClientSessionFocused:
     print("Client has focus")
 if state & ClientState.ClientIoActive:
     print("Client IO is active")
-if state & ClientState.ClientVisible:
+if state & ClientState.ClientSessionVisible:
     print("Client is visible")
+if state & ClientState.ClientSessionActive:
+    print("Client session is active")
+if state & ClientState.ClientSessionOverlay:
+    print("Client is an overlay")
 ```
 
 ## Complete Example
@@ -207,8 +216,11 @@ def main():
         print("\n--- Devices ---")
         for device in monado.devices():
             print(f"  {device.name}")
-            if device.supports_battery:
-                batt = device.battery_status()
+            print(f"    Position: {device.supports_position}")
+            print(f"    Orientation: {device.supports_orientation}")
+            
+            batt = device.battery_status()
+            if batt.present:
                 print(f"    Battery: {batt.charge:.0%}")
         
         # Get HMD specifically
@@ -216,7 +228,6 @@ def main():
         try:
             hmd = monado.device_from_role(DeviceRole.HEAD)
             print(f"  Found: {hmd.name}")
-            print(f"  Refresh: {hmd.display_refresh_rate} Hz")
         except Exception as e:
             print(f"  Error: {e}")
 
