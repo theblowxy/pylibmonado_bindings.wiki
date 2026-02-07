@@ -65,6 +65,8 @@ class Client:
     def is_focused() -> bool
     def is_io_active() -> bool
     def is_visible() -> bool
+    def is_session_active() -> bool
+    def is_overlay() -> bool
     def set_primary() -> None
     def set_focused() -> None
     def set_io_active(active: bool) -> None
@@ -82,6 +84,8 @@ class Client:
 - `is_focused()` - Check if focused client
 - `is_io_active()` - Check if IO is active
 - `is_visible()` - Check if visible
+- `is_session_active()` - Check if session is active
+- `is_overlay()` - Check if client is an overlay
 - `set_primary()` - Set as primary client
 - `set_focused()` - Set as focused client
 - `set_io_active(active)` - Enable/disable IO
@@ -101,30 +105,19 @@ class Device:
     @property
     name: str
     @property
-    is_head_mounted_display: bool
+    supports_position: bool
     @property
-    is_controller: bool
-    @property
-    supports_hand_tracking: bool
-    @property
-    supports_eye_tracking: bool
-    @property
-    supports_battery: bool
+    supports_orientation: bool
     @property
     supports_brightness: bool
     @property
-    vendor_id: int
-    @property
-    product_id: int
-    @property
-    display_refresh_rate: float
+    tracking_origin: int
     
     def battery_status() -> BatteryStatus
     def brightness() -> float
     def set_brightness(brightness: float, relative: bool = False) -> None
     def serial() -> str
-    def model() -> str
-    def manufacturer() -> str
+    def device_name() -> str
     def get_info_bool(property: MndProperty) -> bool
     def get_info_u32(property: MndProperty) -> int
     def get_info_i32(property: MndProperty) -> int
@@ -137,24 +130,18 @@ class Device:
 - `index` - Device index in Monado's list
 - `name_id` - Internal device name ID
 - `name` - Human-readable device name
-- `is_head_mounted_display` - True if HMD
-- `is_controller` - True if controller
-- `supports_hand_tracking` - True if hand tracking supported
-- `supports_eye_tracking` - True if eye tracking supported
-- `supports_battery` - True if battery info available
+- `supports_position` - True if position tracking is supported
+- `supports_orientation` - True if orientation tracking is supported
 - `supports_brightness` - True if brightness can be controlled
-- `vendor_id` - USB vendor ID
-- `product_id` - USB product ID
-- `display_refresh_rate` - Refresh rate in Hz (for HMDs)
+- `tracking_origin` - Tracking origin ID
 
 #### Methods
 
-- `battery_status()` - Get BatteryStatus dataclass
+- `battery_status()` - Get BatteryStatus dataclass (always available via direct API)
 - `brightness()` - Get current brightness (0.0-1.0)
 - `set_brightness(value, relative)` - Set brightness
-- `serial()` - Get serial number string
-- `model()` - Get model name
-- `manufacturer()` - Get manufacturer name
+- `serial()` - Get serial number string (PropertySerialString)
+- `device_name()` - Get device name from property system (PropertyNameString)
 - `get_info_bool(prop)` - Query boolean property
 - `get_info_u32(prop)` - Query u32 property
 - `get_info_i32(prop)` - Query i32 property
@@ -198,52 +185,31 @@ class DeviceRole:
 
 ```python
 class ClientState:
-    ClientPrimary = 1 << 0
-    ClientFocused = 1 << 1
-    ClientIoActive = 1 << 2
-    ClientVisible = 1 << 3
+    ClientPrimaryApp = 1 << 0
+    ClientSessionActive = 1 << 1
+    ClientSessionVisible = 1 << 2
+    ClientSessionFocused = 1 << 3
+    ClientSessionOverlay = 1 << 4
+    ClientIoActive = 1 << 5
+    ClientPosesBlocked = 1 << 6
+    ClientHtBlocked = 1 << 7
+    ClientInputsBlocked = 1 << 8
+    ClientOutputsBlocked = 1 << 9
 ```
 
 ### MndProperty (IntEnum)
 
-#### Boolean Properties (0-99)
-- `PropertyHeadMountedDisplayBool` = 0
-- `PropertyControllerBool` = 1
-- `PropertyHandTrackingBool` = 2
-- `PropertyEyeTrackingBool` = 3
-- `PropertyFaceTrackingBool` = 4
-- `PropertyBodyTrackingBool` = 5
-- `PropertyForceFeedbackBool` = 6
-- `PropertyVibrationBool` = 7
-- `PropertyBatterySupportedBool` = 8
-- `PropertyBrightnessSupportedBool` = 9
-- `PropertyCanOrientBool` = 10
-- `PropertyCanPositionBool` = 11
-- `PropertyCanPoseBool` = 12
-- `PropertyCanDetectHandBool` = 13
+#### String Properties
+- `PropertyNameString` = 0
+- `PropertySerialString` = 1
 
-#### u32 Properties (100-199)
-- `PropertyVendorIdU32` = 100
-- `PropertyProductIdU32` = 101
-- `PropertyDeviceTypeU32` = 102
+#### u32 Properties
+- `PropertyTrackingOriginU32` = 2
 
-#### i32 Properties (200-299)
-- `PropertyControllerRoleI32` = 200
-
-#### Float Properties (300-399)
-- `PropertyDisplayRefreshRateFloat` = 300
-- `PropertyRecommendedRenderWidthFloat` = 301
-- `PropertyRecommendedRenderHeightFloat` = 302
-- `PropertyFieldOfViewLeftFloat` = 303
-- `PropertyFieldOfViewRightFloat` = 304
-- `PropertyFieldOfViewUpFloat` = 305
-- `PropertyFieldOfViewDownFloat` = 306
-- `PropertyInterpupillaryDistanceFloat` = 307
-
-#### String Properties (400-499)
-- `PropertySerialString` = 400
-- `PropertyModelString` = 401
-- `PropertyManufacturerString` = 402
+#### Boolean Properties
+- `PropertySupportsPositionBool` = 3
+- `PropertySupportsOrientationBool` = 4
+- `PropertySupportsBrightnessBool` = 5
 
 ### MndResult (IntEnum)
 
@@ -252,12 +218,14 @@ Error codes returned by the API:
 ```python
 class MndResult:
     Success = 0
-    ErrorConnectingFailed = -1
-    ErrorInvalidVersion = -2
-    ErrorInvalidValue = -3
-    ErrorInvalidClientId = -4
-    ErrorInvalidDeviceId = -5
-    # ... and more
+    ErrorInvalidVersion = -1
+    ErrorInvalidValue = -2
+    ErrorConnectingFailed = -3
+    ErrorOperationFailed = -4
+    ErrorRecenteringNotSupported = -5
+    ErrorInvalidProperty = -6
+    ErrorInvalidOperation = -7
+    ErrorUnsupportedOperation = -8
 ```
 
 ---
@@ -272,9 +240,3 @@ Raised when connection to Monado fails (subclass of MonadoError).
 
 ### MonadoVersionError
 Raised when API version is incompatible (subclass of MonadoError).
-
-### MonadoInvalidValueError
-Raised when an invalid value is provided (subclass of MonadoError).
-
-### MonadoUnsupportedOperationError
-Raised when an unsupported operation is attempted (subclass of MonadoError).
