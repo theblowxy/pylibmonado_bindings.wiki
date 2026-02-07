@@ -95,39 +95,30 @@ def show_device_info():
             print(f"Device: {device.name}")
             print(f"Index: {device.index}, NameID: {device.name_id}")
             
-            # Type info
-            if device.is_head_mounted_display:
-                print("Type: Head-Mounted Display")
-                print(f"  Refresh Rate: {device.display_refresh_rate:.1f} Hz")
-            if device.is_controller:
-                print("Type: Controller")
-            
-            # Capabilities
+            # Tracking capabilities
             caps = []
-            if device.supports_hand_tracking:
-                caps.append("Hand Tracking")
-            if device.supports_eye_tracking:
-                caps.append("Eye Tracking")
+            if device.supports_position:
+                caps.append("Position Tracking")
+            if device.supports_orientation:
+                caps.append("Orientation Tracking")
             if caps:
                 print(f"Capabilities: {', '.join(caps)}")
             
-            # IDs
-            vid = device.vendor_id
-            pid = device.product_id
-            if vid or pid:
-                print(f"USB: {vid:04X}:{pid:04X}")
+            # Tracking origin
+            print(f"Tracking Origin: {device.tracking_origin}")
             
             # Serial
             serial = device.serial()
             if serial:
                 print(f"Serial: {serial}")
             
-            # Battery
-            if device.supports_battery:
-                batt = device.battery_status()
-                if batt.present:
-                    status = "⚡ Charging" if batt.charging else "🔋 Discharging"
-                    print(f"Battery: {status} ({batt.charge:.0%})")
+            # Battery (always available via direct API)
+            batt = device.battery_status()
+            if batt.present:
+                status = "⚡ Charging" if batt.charging else "🔋 Discharging"
+                print(f"Battery: {status} ({batt.charge:.0%})")
+            else:
+                print("Battery: Not present")
             
             # Brightness
             if device.supports_brightness:
@@ -190,17 +181,16 @@ from libmonado_bindings import Monado
 
 def monitor_battery():
     with Monado.auto_connect() as monado:
-        # Get devices with battery support
-        battery_devices = [d for d in monado.devices() if d.supports_battery]
+        devices = monado.devices()
         
-        if not battery_devices:
-            print("No devices with battery support found")
+        if not devices:
+            print("No devices found")
             return
         
-        print(f"Monitoring {len(battery_devices)} device(s)...")
+        print(f"Monitoring {len(devices)} device(s)...")
         
         while True:
-            for device in battery_devices:
+            for device in devices:
                 batt = device.battery_status()
                 if batt.present:
                     icon = "⚡" if batt.charging else "🔋"
@@ -241,8 +231,8 @@ def find_by_roles():
                 device = monado.device_from_role(role)
                 print(f"{description}: {device.name}")
                 
-                if device.supports_battery:
-                    batt = device.battery_status()
+                batt = device.battery_status()
+                if batt.present:
                     print(f"  Battery: {batt.charge:.0%}")
                     
             except MonadoError:
@@ -348,3 +338,5 @@ if __name__ == "__main__":
     try:
         interactive_control()
     except KeyboardInterrupt:
+        print("\nGoodbye!")
+```
