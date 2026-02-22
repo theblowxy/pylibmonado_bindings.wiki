@@ -26,11 +26,11 @@ monado.close()
 
 ## Files in this Documentation
 
-- [Setup Guide](setup.md) - Installation and configuration
-- [Usage Guide](usage.md) - How to use the main features
-- [API Reference](api_reference.md) - Detailed API documentation
-- [Examples](examples.md) - Code examples for common tasks
-- [Troubleshooting](troubleshooting.md) - Common issues and solutions
+- [Setup Guide](setup) - Installation and configuration
+- [Usage Guide](usage) - How to use the main features
+- [API Reference](api_reference) - Detailed API documentation
+- [Examples](examples) - Code examples for common tasks
+- [Troubleshooting](troubleshooting) - Common issues and solutions
 
 ## What is libmonado?
 
